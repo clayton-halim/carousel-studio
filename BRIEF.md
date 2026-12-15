@@ -61,3 +61,17 @@ Instagram. Keep the core excellent; these can come later.
 - Works at desktop widths; usable (not necessarily perfect) on a phone.
 - Keyboard: arrows nudge, Delete removes, Cmd/Ctrl+Z / Shift+Cmd/Ctrl+Z undo/redo,
   Cmd/Ctrl+D duplicate.
+
+## Reference post findings (checked 2026-12-14, all 11 slides)
+- 4:5 slides. Built as one long collage canvas sliced into slides: background
+  photos continue across boundaries (e.g. 6->7), insets can bleed off edges
+  and cross boundaries.
+- White frame style: THIN hairline white border, roughly 0.5% of slide width
+  (~5-6px at 1080 wide), uniform on all sides, square corners, NO drop shadow.
+  Default frame width should be ~6 logical px, shadow off by default (keep
+  width adjustable and shadow as an option for other looks).
+- Insets: axis-aligned in the post (rotation still supported), often 1-3 per
+  slide, overlapping each other, layered over full-bleed backgrounds.
+- One unframed transparent cutout element (slide 2) — confirms transparent
+  overlay support matters.
+- No text/stickers in the post; v1 scope stands.
