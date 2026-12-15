@@ -21,7 +21,8 @@ export function bounds(points: Point[]): Rect {
 }
 export function layerGeometry(layer: Layer, asset: ImageAsset) {
   if (!(asset.width > 0 && asset.height > 0 && Number.isFinite(asset.width) && Number.isFinite(asset.height) && layer.width > 0 && Number.isFinite(layer.width))) throw new RangeError('Invalid image dimensions');
-  const h = layer.width * asset.height / asset.width;
+  const crop = layer.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+  const h = layer.width * crop.height * asset.height / (crop.width * asset.width);
   const padding = layer.frameEnabled ? layer.frameWidth : 0;
   const photo: Rect = { x: -layer.width / 2, y: -h / 2, width: layer.width, height: h };
   const matte: Rect = { x: photo.x - padding, y: photo.y - padding, width: photo.width + 2 * padding, height: photo.height + 2 * padding };
@@ -31,4 +32,14 @@ export function layerGeometry(layer: Layer, asset: ImageAsset) {
   const corners = rectCorners(matte).map(point => transformPoint(matrix, point));
   const visualCorners = rectCorners(shadow ?? matte).map(point => transformPoint(matrix, point));
   return { photo, matte, shadow, matrix, inverse: inverseMatrix(matrix), corners, bounds: bounds(corners), visualBounds: bounds(visualCorners) };
+}
+
+/** Change the crop while keeping the underlying image fixed in strip coordinates. */
+export function commitCrop(layer: Layer, asset: ImageAsset, crop: Rect): Layer {
+  const old = layer.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+  const scale = layer.width / (old.width * asset.width);
+  const dx = (crop.x + crop.width / 2 - old.x - old.width / 2) * asset.width * scale;
+  const dy = (crop.y + crop.height / 2 - old.y - old.height / 2) * asset.height * scale;
+  const angle = layer.rotation * Math.PI / 180;
+  return { ...layer, crop, width: crop.width * asset.width * scale, cx: layer.cx + Math.cos(angle) * dx - Math.sin(angle) * dy, cy: layer.cy + Math.sin(angle) * dx + Math.cos(angle) * dy };
 }

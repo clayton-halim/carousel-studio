@@ -76,3 +76,10 @@ describe('autosave', () => {
     save.cancel(); save.schedule(p); expect(await save.flush()).toBe(true);
   });
 });
+
+it('accepts missing or valid crop and rejects malformed persisted crops', () => {
+ const p = project(); expect(parseEnvelope(exportBackup(p)).project.layers[0].crop).toBeUndefined();
+ const envelope = (crop: unknown) => ({schemaVersion:1,project:{...p,layers:[{...p.layers[0],crop}]}});
+ expect(parseEnvelope(envelope({x:.1,y:.2,width:.5,height:.7})).project.layers[0].crop?.width).toBe(.5);
+ for (const c of [null, {}, {x:-.1,y:0,width:1,height:1}, {x:.5,y:0,width:.6,height:1}, {x:0,y:0,width:0,height:1}, {x:0,y:0,width:NaN,height:1}]) expect(()=>parseEnvelope(envelope(c))).toThrow();
+});

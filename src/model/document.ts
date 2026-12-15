@@ -10,6 +10,10 @@ export function createLayer(asset: ImageAsset, cx: number, cy: number, width: nu
   return layer;
 }
 export function validateLayer(layer: Layer): void {
+  if (layer.crop !== undefined) {
+    const c = layer.crop;
+    if (!c || typeof c !== 'object' || ![c.x, c.y, c.width, c.height].every(v => typeof v === 'number' && Number.isFinite(v)) || c.x < 0 || c.y < 0 || c.width <= 0 || c.height <= 0 || c.x + c.width > 1 || c.y + c.height > 1) throw new RangeError('Invalid crop');
+  }
   if (![layer.cx, layer.cy, layer.width, layer.rotation, layer.frameWidth].every(Number.isFinite) || layer.width <= 0 || layer.frameWidth < 0 || layer.frameWidth > 120) throw new RangeError('Invalid layer geometry');
 }
 export function setSlideCount(project: Project, count: number): Project {
@@ -35,4 +39,14 @@ export function moveLayer(project: Project, id: string, direction: 'forward' | '
   const layers = project.layers.slice();
   [layers[index], layers[target]] = [layers[target], layers[index]];
   return { ...project, layers };
+}
+
+/** Insert a layer before or after a target in top-first display order. */
+export function reorderLayer(project: Project, id: string, targetId: string, position: 'before' | 'after'): Project {
+  if (id === targetId || !project.layers.some(l => l.id === id) || !project.layers.some(l => l.id === targetId)) return project;
+  const layers = [...project.layers].reverse();
+  const [item] = layers.splice(layers.findIndex(l => l.id === id), 1);
+  layers.splice(layers.findIndex(l => l.id === targetId) + (position === 'after' ? 1 : 0), 0, item);
+  layers.reverse();
+  return layers.every((l, i) => l === project.layers[i]) ? project : { ...project, layers };
 }

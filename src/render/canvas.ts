@@ -38,7 +38,8 @@ export function renderProject(canvas: HTMLCanvasElement, project: Project, image
         ctx.transform(...g.matrix);
         if (g.shadow) ctx.drawImage(decoration(g.matte), g.shadow.x, g.shadow.y, g.shadow.width, g.shadow.height);
         if (layer.frameEnabled) { ctx.fillStyle = '#fff'; ctx.fillRect(g.matte.x, g.matte.y, g.matte.width, g.matte.height); }
-        ctx.drawImage(image, g.photo.x, g.photo.y, g.photo.width, g.photo.height);
+        const c = layer.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+        ctx.drawImage(image, c.x * asset.width, c.y * asset.height, c.width * asset.width, c.height * asset.height, g.photo.x, g.photo.y, g.photo.width, g.photo.height);
       } finally { ctx.restore(); }
     }
   } catch (error) { throw new Error(`Unable to render canvas: ${error instanceof Error ? error.message : String(error)}`); }

@@ -1,8 +1,9 @@
 import { createStore } from 'zustand/vanilla';
-import { createLayer, duplicateLayer, moveLayer, setAspect, setSlideCount, validateLayer } from '../model/document';
-import { centerLayer, nextImportSlide, placeLayer } from '../model/placement';
-import type { Placement } from '../model/placement';
-import type { Aspect, ImageAsset, Layer, Project } from '../model/types';
+import { createLayer, duplicateLayer, moveLayer, reorderLayer, setAspect, setSlideCount, validateLayer } from '../model/document';
+import { alignLayer, centerLayer, nextImportSlide, placeLayer } from '../model/placement';
+import type { Alignment, Placement } from '../model/placement';
+import { commitCrop } from '../model/geometry';
+import type { Aspect, ImageAsset, Layer, Project, Rect } from '../model/types';
 import { importImages } from '../images/import';
 import type { ImportFailure } from '../images/import';
 import { Autosave } from './autosave';
@@ -13,6 +14,9 @@ import type { ProjectStorage } from '../storage/projects';
 
 export interface EditorState {
   project: Project | null; history: History<Project> | null; selectedLayerId: string | null;
+  cropLayerId: string | null; cropDraft: Rect | null;
+  startCrop(id: string): void; setCrop(crop: Rect): void; finishCrop(commit: boolean): void;
+  reorderLayer(id: string, target: string, position: 'before' | 'after'): void; alignLayer(id: string, alignment: Alignment): void;
   activeSlide: number; zoom: number; scroll: { x: number; y: number };
   saveStatus: SaveStatus; saveError: unknown;
   openProject(project: Project, discard?: boolean): Promise<boolean>; closeProject(discard?: boolean): Promise<boolean>;
@@ -44,15 +48,20 @@ export function createEditorStore(storage: ProjectStorage) {
       const layers = p.layers.slice(); layers[i] = fn(layers[i], p); validateLayer(layers[i]); return { ...p, layers };
     });
     return {
-      project: null, history: null, selectedLayerId: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 }, saveStatus: 'saved', saveError: null,
+      startCrop: id => { const l = get().project?.layers.find(x => x.id === id); if (l) set({ selectedLayerId: id, cropLayerId: id, cropDraft: { ...(l.crop ?? { x: 0, y: 0, width: 1, height: 1 }) } }); },
+      setCrop: crop => set({ cropDraft: crop }),
+      finishCrop: commitIt => { const { cropLayerId: id, cropDraft: crop } = get(); if (commitIt && id && crop) { const layer = get().project?.layers.find(l => l.id === id), old = layer?.crop ?? {x:0,y:0,width:1,height:1}; if (layer && (crop.x !== old.x || crop.y !== old.y || crop.width !== old.width || crop.height !== old.height)) changeLayer(id, (item, p) => commitCrop(item, p.assets[item.assetId], crop)); } set({ cropLayerId: null, cropDraft: null }); },
+      reorderLayer: (id, target, position) => update(p => reorderLayer(p, id, target, position)),
+      alignLayer: (id, alignment) => changeLayer(id, (layer, p) => alignLayer(layer, p.assets[layer.assetId], p, get().activeSlide, alignment)),
+      project: null, history: null, selectedLayerId: null, cropLayerId: null, cropDraft: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 }, saveStatus: 'saved', saveError: null,
       openProject: async (project, discard = false) => {
         if (!discard && !await autosave.flush()) return false;
-        autosave.cancel(); set({ project, history: createHistory(project), selectedLayerId: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 } }); return true;
+        autosave.cancel(); set({ project, history: createHistory(project), selectedLayerId: null, cropLayerId: null, cropDraft: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 } }); return true;
       },
       closeProject: async (discard = false) => { if (!discard && !await autosave.flush()) return false; autosave.cancel(); set({ project: null, history: null, selectedLayerId: null, activeSlide: 0 }); return true; },
       dispose: () => { detach(); autosave.cancel(); },
       flush: () => autosave.flush(), discardPending: () => autosave.cancel(), externalChange: key => { const id = get().project?.id; if (id) autosave.markConflict(key, id); },
-      selectLayer: id => set(state => ({ selectedLayerId: id && state.project?.layers.some(l => l.id === id) ? id : null })),
+      selectLayer: id => set(state => state.cropLayerId ? state : ({ selectedLayerId: id && state.project?.layers.some(l => l.id === id) ? id : null })),
       setActiveSlide: index => { const p = get().project; if (p && Number.isInteger(index)) set({ activeSlide: Math.max(0, Math.min(p.slideCount - 1, index)) }); },
       setZoom: zoom => { if (Number.isFinite(zoom) && zoom > 0) set({ zoom }); }, setScroll: (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) set({ scroll: { x, y } }); },
       updateProject: update, rename: name => update(p => ({ ...p, name })), setBackground: background => { if (!/^#[0-9a-f]{6}$/i.test(background)) throw new Error('Invalid background'); update(p => ({ ...p, background })); },

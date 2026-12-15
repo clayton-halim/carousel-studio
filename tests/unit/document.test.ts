@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLayer, createProject, duplicateLayer, moveLayer, setAspect, setSlideCount, validateLayer } from '../../src/model/document';
+import { createLayer, createProject, duplicateLayer, moveLayer, reorderLayer, setAspect, setSlideCount, validateLayer } from '../../src/model/document';
 import { commit, createHistory, redo, undo } from '../../src/state/history';
 import type { ImageAsset } from '../../src/model/types';
 
@@ -37,4 +37,12 @@ describe('document', () => {
     for (let i = 3; i < 60; i++) history = commit(history, i);
     expect(history.past).toHaveLength(50);
   });
+});
+
+it('reorders in top-first display order and avoids no-op history', () => {
+ const p = {...createProject('Test','p'), layers: [layer,{...layer,id:'b'},{...layer,id:'c'}]};
+ const result = reorderLayer(p,'l','c','before');
+ expect(result.layers.map(l=>l.id)).toEqual(['b','c','l']);
+ expect(reorderLayer(result,'l','c','before')).toBe(result);
+ expect(undo(commit(createHistory(p), result)).present).toBe(p);
 });

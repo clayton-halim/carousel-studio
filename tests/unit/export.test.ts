@@ -15,6 +15,8 @@ describe('canvas export', () => {
     expect(ctx.transform.mock.calls[0][1]).toBeCloseTo(1);
     expect(calls).toEqual(['fill','save','fill','image','restore']);
     expect(ctx.getImageData).toHaveBeenCalledWith(1079,1349,1,1);
+    renderProject(canvas, {...project, layers: [{...project.layers[0], crop: {x:.25,y:0,width:.5,height:1}}]}, new Map([['a',image]]), 0);
+    expect(ctx.drawImage).toHaveBeenLastCalledWith(image,50,0,100,100,-100,-100,200,200);
     renderProject(canvas, {...project,aspect:'1:1'}, new Map([['a',image]]), null);
     expect([canvas.width,canvas.height]).toEqual([2160,1080]);
   });

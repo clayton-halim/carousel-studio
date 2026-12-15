@@ -15,6 +15,7 @@ export interface Layer {
   cy: number;
   width: number;
   rotation: number;
+  crop?: Rect;
   frameEnabled: boolean;
   shadowEnabled: boolean;
   frameWidth: number;

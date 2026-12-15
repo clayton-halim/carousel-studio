@@ -5,7 +5,7 @@ A local-only editor for seamless image carousels. Arrange photos across a contin
 ## Features
 
 - 1–20 portrait (4:5) or square slides with a custom background.
-- Multiple images, transparent cutouts, adjustable matte frames and optional shadows; drag, resize, rotate, snap and reorder layers.
+- Multiple images, transparent cutouts, adjustable matte frames and optional shadows; drag, crop, resize, rotate, snap, align within a slide and reorder layers.
 - Zoom, fit, keyboard editing, undo and redo, and a responsive editor.
 - Multiple locally saved projects, with JSON backup and restore.
 - PNG or JPEG export of the current slide, the panorama, or all slides in a ZIP.

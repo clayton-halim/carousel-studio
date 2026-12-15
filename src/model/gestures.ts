@@ -9,7 +9,7 @@ export function clientToStrip(client: Point, rect: Pick<DOMRect, 'left' | 'top'>
 }
 export function resizeLayer(layer: Layer, asset: ImageAsset, corner: Corner, pointer: Point, minimumWidth = 1): Layer {
   const geometry = layerGeometry(layer, asset);
-  const ratio = asset.height / asset.width;
+  const ratio = geometry.photo.height / geometry.photo.width;
   const fixed = transformPoint(geometry.matrix, { x: -corner.x * layer.width / 2, y: -corner.y * layer.width * ratio / 2 });
   const angle = layer.rotation * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
   const dx = pointer.x - fixed.x, dy = pointer.y - fixed.y;
