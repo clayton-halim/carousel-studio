@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';import {start,image} from './helpers';
+test('project persists across reload',async({page})=>{await start(page);await page.getByLabel('Project name').fill('Summer');await image(page);await expect(page.getByText('Saved',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Open Summer'})).toBeVisible();await page.getByRole('button',{name:'Open Summer'}).click();await expect(page.getByTestId('layer')).toHaveCount(1);await expect(page.getByLabel('Project name')).toHaveValue('Summer');});

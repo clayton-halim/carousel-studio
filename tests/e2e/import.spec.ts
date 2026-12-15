@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';import {start,image,project} from './helpers';
+test('landscape smart placement spans slides',async({page})=>{await start(page);await page.getByRole('button',{name:'Add slide'}).click();await image(page);await expect.poll(async()=> (await project(page)).layers.length).toBe(1);const p=await project(page);expect(p.layers[0].width).toBeGreaterThan(1080);expect(p.layers[0].cx).toBeCloseTo(p.layers[0].width/2);});

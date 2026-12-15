@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';import {start} from './helpers';
+test('slide count and aspect change the strip',async({page})=>{await start(page);await page.getByRole('button',{name:'Add slide'}).click();await expect(page.getByTestId('slide-count')).toHaveText('2');await expect(page.getByTestId('strip')).toHaveCSS('width','2160px');await page.getByRole('button',{name:'1:1',exact:true}).click();await expect(page.getByTestId('strip')).toHaveCSS('height','1080px');});
