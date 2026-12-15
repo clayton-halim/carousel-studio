@@ -47,7 +47,7 @@ Text layers, stickers, filters, video, accounts, cloud sync, posting to
 Instagram. Keep the core excellent; these can come later.
 
 ## Tech
-- Vite + React + TypeScript. Tailwind CSS for styling. Zustand (or reducer)
+- pnpm + Vite + React + TypeScript. Tailwind CSS for styling. Zustand (or reducer)
   for state. JSZip for export. Vitest for geometry/export unit tests.
 - Editing surface: DOM (absolutely positioned layers) for crisp interaction;
   export: canvas 2D with shared transform math. The two must agree.
@@ -56,7 +56,7 @@ Instagram. Keep the core excellent; these can come later.
 - README with dev/deploy instructions and feature list.
 
 ## Quality bar
-- `npm run build` and typecheck pass, unit tests pass.
+- `pnpm build` and typecheck pass, unit tests pass.
 - No placeholder UI: every button works.
 - Works at desktop widths; usable (not necessarily perfect) on a phone.
 - Keyboard: arrows nudge, Delete removes, Cmd/Ctrl+Z / Shift+Cmd/Ctrl+Z undo/redo,
