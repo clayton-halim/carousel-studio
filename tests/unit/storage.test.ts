@@ -83,3 +83,22 @@ it('accepts missing or valid crop and rejects malformed persisted crops', () => 
  expect(parseEnvelope(envelope({x:.1,y:.2,width:.5,height:.7})).project.layers[0].crop?.width).toBe(.5);
  for (const c of [null, {}, {x:-.1,y:0,width:1,height:1}, {x:.5,y:0,width:.6,height:1}, {x:0,y:0,width:0,height:1}, {x:0,y:0,width:NaN,height:1}]) expect(()=>parseEnvelope(envelope(c))).toThrow();
 });
+
+describe('large asset validation', () => {
+  it('parses multi-megabyte data URLs without stack overflow', async () => {
+    const { parseEnvelope } = await import('../../src/storage/backup');
+    const assetId = '11111111-1111-4111-8111-111111111111';
+    const envelope = { schemaVersion: 1, project: {
+      id: '22222222-2222-4222-8222-222222222222', name: 'Big', createdAt: '2026-12-15T00:00:00.000Z', updatedAt: '2026-12-15T00:00:00.000Z',
+      aspect: '4:5', slideCount: 12, background: '#ffffff', layers: [],
+      assets: { [assetId]: { id: assetId, filename: 'big.jpg', width: 2560, height: 1920, hasAlpha: false, mimeType: 'image/jpeg', dataUrl: 'data:image/jpeg;base64,' + 'A'.repeat(8_000_000) } },
+    } };
+    expect(parseEnvelope(JSON.stringify(envelope)).project.slideCount).toBe(12);
+    const bad = structuredClone(envelope);
+    bad.project.assets[assetId].dataUrl = 'data:image/jpeg;base64,AAA!';
+    expect(() => parseEnvelope(bad)).toThrow('Invalid image asset');
+    const badPad = structuredClone(envelope);
+    badPad.project.assets[assetId].dataUrl = 'data:image/jpeg;base64,AA=A';
+    expect(() => parseEnvelope(badPad)).toThrow('Invalid image asset');
+  });
+});

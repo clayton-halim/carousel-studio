@@ -8,6 +8,25 @@ const object = (value: unknown): value is Record<string, unknown> => typeof valu
 const validId = (value: unknown): value is string => typeof value === 'string' && idPattern.test(value);
 const validDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 
+
+/** Manual scan: a grouped-repetition regex overflows the stack on multi-MB data URLs. */
+function validDataUrl(value: unknown, mimeType: unknown): boolean {
+  if (typeof value !== 'string' || typeof mimeType !== 'string') return false;
+  const prefix = `data:${mimeType};base64,`;
+  if (!value.startsWith(prefix)) return false;
+  const payload = value.slice(prefix.length);
+  if (!payload.length || payload.length % 4 !== 0) return false;
+  let padding = 0;
+  for (let i = 0; i < payload.length; i++) {
+    const c = payload.charCodeAt(i);
+    if (c === 61) { padding++; if (padding > 2) return false; continue; }
+    if (padding) return false;
+    const ok = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47;
+    if (!ok) return false;
+  }
+  return true;
+}
+
 /** Validate the entire persisted structure before it enters the document model. */
 export function parseEnvelope(input: string | unknown): ProjectEnvelope {
   const value: unknown = typeof input === 'string' ? JSON.parse(input) : input;
@@ -15,7 +34,7 @@ export function parseEnvelope(input: string | unknown): ProjectEnvelope {
   const p = value.project;
   if (!validId(p.id) || typeof p.name !== 'string' || !validDate(p.createdAt) || !validDate(p.updatedAt) || (p.aspect !== '4:5' && p.aspect !== '1:1') || !Number.isInteger(p.slideCount) || (p.slideCount as number) < 1 || (p.slideCount as number) > 20 || typeof p.background !== 'string' || !/^#[0-9a-f]{6}$/i.test(p.background) || !Array.isArray(p.layers) || !object(p.assets)) throw new Error('Invalid project');
   for (const [id, item] of Object.entries(p.assets)) {
-    if (!object(item) || !validId(id) || item.id !== id || typeof item.filename !== 'string' || !Number.isSafeInteger(item.width) || (item.width as number) <= 0 || !Number.isSafeInteger(item.height) || (item.height as number) <= 0 || typeof item.hasAlpha !== 'boolean' || !['image/jpeg', 'image/png', 'image/webp'].includes(item.mimeType as string) || typeof item.dataUrl !== 'string' || !new RegExp(`^data:${item.mimeType};base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$`).test(item.dataUrl) || item.dataUrl.endsWith(',')) throw new Error('Invalid image asset');
+    if (!object(item) || !validId(id) || item.id !== id || typeof item.filename !== 'string' || !Number.isSafeInteger(item.width) || (item.width as number) <= 0 || !Number.isSafeInteger(item.height) || (item.height as number) <= 0 || typeof item.hasAlpha !== 'boolean' || !['image/jpeg', 'image/png', 'image/webp'].includes(item.mimeType as string) || !validDataUrl(item.dataUrl, item.mimeType)) throw new Error('Invalid image asset');
     if (item.mimeType === 'image/jpeg' && item.hasAlpha) throw new Error('JPEG cannot have alpha');
   }
   const ids = new Set<string>();
