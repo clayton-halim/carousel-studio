@@ -1,2 +1,4 @@
 import {test,expect} from '@playwright/test';import {start,image,project} from './helpers';
 test('landscape smart placement spans slides',async({page})=>{await start(page);await page.getByRole('button',{name:'Add slide'}).click();await image(page);await expect.poll(async()=> (await project(page)).layers.length).toBe(1);const p=await project(page);expect(p.layers[0].width).toBeGreaterThan(1080);expect(p.layers[0].cx).toBeCloseTo(p.layers[0].width/2);});
+
+test('imports HEIC photos', async ({ page }) => { await start(page); const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Add photo' }).click(); await (await chooser).setFiles('tests/fixtures/sample.heic'); await expect(page.getByTestId('layer')).toHaveCount(1); await expect.poll(async () => (await project(page))?.layers.length).toBe(1); const p = await project(page); const asset = p.assets[p.layers[0].assetId]; expect(asset.width / asset.height).toBeCloseTo(1.5, 2); });

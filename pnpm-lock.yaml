@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      heic-to:
+        specifier: ^1.6.7
+        version: 1.6.7
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
@@ -664,6 +667,9 @@ packages:
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
+
+  heic-to@1.6.7:
+    resolution: {integrity: sha512-GCPYNl86u6eZ7mr2aa+uQB+PrQOVKSBYfH8esovr8kh2c6EYQSDYIJ6uhXSmM2hPC8PdBVJ/Trn0jnfM9H9gvg==}
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
@@ -1244,6 +1250,8 @@ snapshots:
     optional: true
 
   graceful-fs@4.2.12: {}
+
+  heic-to@1.6.7: {}
 
   immediate@3.0.6: {}
 

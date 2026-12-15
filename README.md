@@ -26,7 +26,7 @@ For browser tests, install Chromium with `pnpm exec playwright install chromium`
 
 ## Storage and backups
 
-Projects and their encoded images are stored in browser localStorage on this origin. Space is limited (often around 5 MB, but browser limits vary); larger images and duplicate projects consume it quickly. If saving fails, the editor keeps the current project in memory and shows recovery options. Export a JSON backup regularly, especially before clearing browser data, changing browsers or moving to another site address. Import the JSON from the project library to restore it. Browser data can be deleted by the user or browser and is not synced to a server.
+Projects and their encoded images are stored in IndexedDB on this origin. Existing localStorage projects migrate automatically when the library opens; unreadable records remain available for recovery. Browser storage limits vary, and larger images and duplicate projects consume more space. If saving fails, the editor keeps the current project in memory and shows recovery options. Export a JSON backup regularly, especially before clearing browser data, changing browsers or moving to another site address. Import the JSON from the project library to restore it. Browser data can be deleted by the user or browser and is not synced to a server.
 
 ## Deploy to GitHub Pages
 

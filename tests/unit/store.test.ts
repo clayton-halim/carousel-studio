@@ -18,19 +18,19 @@ describe('import and store', () => {
     expect(result.successes.map(item => item.file.name)).toEqual(['one', 'two']);
     expect(result.failures.map(item => item.file.name)).toEqual(['bad']);
   });
-  it('places batches, undoes edits and blocks switching after save failure', () => {
+  it('places batches, undoes edits and blocks switching after save failure', async () => {
     vi.useFakeTimers();
     try {
-      const storage = new ProjectStorage({ length: 0, key: () => null, getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => {} });
+      const storage = new ProjectStorage({ length: 0, key: () => null, getItem: () => null, setItem: () => {}, removeItem: () => {} }, { get: async () => undefined, all: async () => [], put: async () => { throw new Error('full'); }, delete: async () => {} });
       const store = createEditorStore(storage), p = { ...createProject(), slideCount: 4 };
-      store.getState().openProject(p);
+      await store.getState().openProject(p);
       store.getState().addAssets([asset('a', 400, 200), asset('b', 100, 200)], 'smart');
       expect(store.getState().project?.layers.map(l => [l.cx, l.width])).toEqual([[1350, 2700], [3780, 675]]);
       store.getState().undo(); expect(store.getState().project?.layers).toHaveLength(0);
       store.getState().redo(); expect(store.getState().project?.layers).toHaveLength(2);
-      expect(store.getState().openProject(createProject())).toBe(false);
+      expect(await store.getState().openProject(createProject())).toBe(false);
       expect(store.getState().saveStatus).toBe('error');
-      expect(store.getState().openProject(createProject(), true)).toBe(true);
+      expect(await store.getState().openProject(createProject(), true)).toBe(true);
       store.getState().dispose();
     } finally { vi.useRealTimers(); }
   });

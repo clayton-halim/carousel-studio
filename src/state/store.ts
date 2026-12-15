@@ -15,8 +15,8 @@ export interface EditorState {
   project: Project | null; history: History<Project> | null; selectedLayerId: string | null;
   activeSlide: number; zoom: number; scroll: { x: number; y: number };
   saveStatus: SaveStatus; saveError: unknown;
-  openProject(project: Project, discard?: boolean): boolean; closeProject(discard?: boolean): boolean;
-  flush(): boolean; discardPending(): void; externalChange(key: string | null): void; dispose(): void;
+  openProject(project: Project, discard?: boolean): Promise<boolean>; closeProject(discard?: boolean): Promise<boolean>;
+  flush(): Promise<boolean>; discardPending(): void; externalChange(key: string | null): void; dispose(): void;
   selectLayer(id: string | null): void; setActiveSlide(index: number): void; setZoom(zoom: number): void; setScroll(x: number, y: number): void;
   updateProject(update: (project: Project) => Project): void; rename(name: string): void; setBackground(color: string): void;
   setSlideCount(count: number): void; setAspect(aspect: Aspect): void; updateLayer(id: string, changes: Partial<Omit<Layer, 'id' | 'assetId'>>): void;
@@ -45,11 +45,11 @@ export function createEditorStore(storage: ProjectStorage) {
     });
     return {
       project: null, history: null, selectedLayerId: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 }, saveStatus: 'saved', saveError: null,
-      openProject: (project, discard = false) => {
-        if (!discard && !autosave.flush()) return false;
+      openProject: async (project, discard = false) => {
+        if (!discard && !await autosave.flush()) return false;
         autosave.cancel(); set({ project, history: createHistory(project), selectedLayerId: null, activeSlide: 0, zoom: 1, scroll: { x: 0, y: 0 } }); return true;
       },
-      closeProject: (discard = false) => { if (!discard && !autosave.flush()) return false; autosave.cancel(); set({ project: null, history: null, selectedLayerId: null, activeSlide: 0 }); return true; },
+      closeProject: async (discard = false) => { if (!discard && !await autosave.flush()) return false; autosave.cancel(); set({ project: null, history: null, selectedLayerId: null, activeSlide: 0 }); return true; },
       dispose: () => { detach(); autosave.cancel(); },
       flush: () => autosave.flush(), discardPending: () => autosave.cancel(), externalChange: key => { const id = get().project?.id; if (id) autosave.markConflict(key, id); },
       selectLayer: id => set(state => ({ selectedLayerId: id && state.project?.layers.some(l => l.id === id) ? id : null })),

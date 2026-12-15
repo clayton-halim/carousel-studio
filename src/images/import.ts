@@ -4,11 +4,19 @@ export interface ImportSuccess { file: File; asset: ImageAsset }
 export interface ImportFailure { file: File; error: unknown }
 export interface ImportBatch { successes: ImportSuccess[]; failures: ImportFailure[] }
 
+export function isHeic(file: Pick<File, 'name' | 'type'>): boolean {
+  return ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'].includes(file.type.toLowerCase()) || /\.(heic|heif)$/i.test(file.name);
+}
+
 /** Decode with EXIF orientation once, then store the resized, encoded pixels. */
 export async function importImage(file: File, maxEdge = 2560): Promise<ImageAsset> {
   if (!Number.isFinite(maxEdge) || maxEdge <= 0) throw new RangeError('Invalid maximum image size');
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Unsupported image type');
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  let source: Blob = file;
+  if (isHeic(file)) {
+    try { const { heicTo } = await import('heic-to'); source = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 }); }
+    catch (error) { throw new Error(`HEIC conversion failed: ${error instanceof Error ? error.message : String(error)}`); }
+  } else if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Unsupported image type');
+  const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
   const canvas = document.createElement('canvas');
   try {
     if (!bitmap.width || !bitmap.height) throw new Error('Image has no dimensions');

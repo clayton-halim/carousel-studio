@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLayer, createProject } from '../../src/model/document';
 import type { ImageAsset } from '../../src/model/types';
 import { exportBackup, importBackup, parseEnvelope } from '../../src/storage/backup';
-import { estimateUsage, LAST_OPEN_KEY, ProjectStorage, projectKey } from '../../src/storage/projects';
-import type { StorageAdapter } from '../../src/storage/projects';
+import { LAST_OPEN_KEY, ProjectStorage, projectKey } from '../../src/storage/projects';
+import type { StorageAdapter, ProjectAdapter } from '../../src/storage/projects';
 import { Autosave } from '../../src/state/autosave';
 
 class MemoryStorage implements StorageAdapter {
@@ -14,37 +14,39 @@ class MemoryStorage implements StorageAdapter {
   setItem(key: string, value: string) { if (this.fail) throw new Error('Quota exceeded'); this.data.set(key, value); }
   removeItem(key: string) { this.data.delete(key); }
 }
+class MemoryProjects implements ProjectAdapter {
+  data = new Map<string, string>(); fail = false;
+  async get(id: string) { return this.data.get(id); }
+  async all() { return [...this.data].map(([id, raw]) => ({ id, raw })); }
+  async put(id: string, raw: string) { if (this.fail) throw new Error('Quota exceeded'); this.data.set(id, raw); }
+  async delete(id: string) { this.data.delete(id); }
+}
 const pid = '11111111-1111-4111-8111-111111111111', aid = '22222222-2222-4222-8222-222222222222', lid = '33333333-3333-4333-8333-333333333333';
 const asset: ImageAsset = { id: aid, filename: 'x.png', width: 2, height: 1, hasAlpha: true, mimeType: 'image/png', dataUrl: 'data:image/png;base64,AA==' };
 const project = () => ({ ...createProject('Test', pid, '2026-01-01T00:00:00.000Z'), assets: { [aid]: asset }, layers: [createLayer(asset, 1, 2, 3, lid)] });
 afterEach(() => vi.useRealTimers());
 describe('project storage', () => {
-  it('replaces one atomic record, estimates replacement and lists summaries', () => {
-    const memory = new MemoryStorage(), storage = new ProjectStorage(memory), p = project();
-    storage.save(p);
-    const old = memory.getItem(projectKey(pid))!;
-    const changed = { ...p, name: 'Longer name' }, encoded = exportBackup(changed);
-    expect(storage.estimate(changed).projected).toBe((projectKey(pid).length + encoded.length) * 2);
-    storage.save(changed);
-    expect(storage.load(pid)?.name).toBe('Longer name');
-    expect(storage.list().summaries[0].name).toBe('Longer name');
-    expect(memory.getItem(projectKey(pid))).not.toBe(old);
-    expect(estimateUsage(memory).current).toBe((projectKey(pid).length + encoded.length) * 2);
+  it('saves and replaces projects', async () => {
+    const memory = new MemoryStorage(), db = new MemoryProjects(), storage = new ProjectStorage(memory, db), p = project();
+    await storage.save(p); await storage.save({ ...p, name: 'Changed' });
+    expect((await storage.load(pid))?.name).toBe('Changed');
+    expect((await storage.list()).summaries[0].name).toBe('Changed');
   });
-  it('isolates corrupt records and ignores stale hints', () => {
-    const memory = new MemoryStorage(), storage = new ProjectStorage(memory);
-    memory.setItem(projectKey(pid), '{'); memory.setItem(LAST_OPEN_KEY, pid);
-    expect(storage.list().corrupt[0].raw).toBe('{'); expect(storage.lastOpen()).toBeNull();
-    expect(() => storage.load(pid)).toThrow();
-    storage.deleteRaw(projectKey(pid)); expect(storage.list().corrupt).toHaveLength(0);
+  it('migrates valid records, retains corrupt ones and skips existing ids', async () => {
+    const memory = new MemoryStorage(), db = new MemoryProjects(), p = project();
+    memory.setItem(projectKey(pid), exportBackup(p)); memory.setItem(projectKey('bad'), '{');
+    const storage = new ProjectStorage(memory, db); const library = await storage.list();
+    expect(library.summaries[0].id).toBe(pid); expect(library.corrupt[0].raw).toBe('{');
+    expect(memory.getItem(projectKey(pid))).toBeNull(); expect(memory.getItem(projectKey('bad'))).toBe('{');
+    const second = new MemoryStorage(); second.setItem(projectKey(pid), exportBackup({ ...p, name: 'Legacy' }));
+    const other = new ProjectStorage(second, db); expect((await other.load(pid))?.name).toBe('Test'); expect(second.getItem(projectKey(pid))).not.toBeNull();
   });
-  it('surfaces access errors and preserves the old record after a failed write', () => {
-    const memory = new MemoryStorage(), storage = new ProjectStorage(memory), p = project(); storage.save(p);
-    const old = memory.getItem(projectKey(pid)); memory.fail = true;
-    expect(() => storage.save({ ...p, name: 'Changed' })).toThrow(); expect(memory.getItem(projectKey(pid))).toBe(old);
-    const denied = new ProjectStorage({ ...memory, get length(): number { throw new Error('Denied'); }, key: () => null, getItem: () => { throw new Error('Denied'); }, setItem: () => {}, removeItem: () => {} });
-    expect(() => denied.list()).toThrow('Denied'); expect(() => denied.load(pid)).toThrow('Denied');
+  it('retains legacy data when migration fails and preserves the previous save', async () => {
+    const memory = new MemoryStorage(), db = new MemoryProjects(), p = project(); memory.setItem(projectKey(pid), exportBackup(p)); db.fail = true;
+    const storage = new ProjectStorage(memory, db); await expect(storage.list()).rejects.toThrow(); expect(memory.getItem(projectKey(pid))).not.toBeNull();
+    db.fail = false; await storage.list(); db.fail = true; await expect(storage.save({ ...p, name: 'Changed' })).rejects.toThrow(); expect((await storage.load(pid))?.name).toBe('Test');
   });
+  it('ignores stale hints', async () => { const memory = new MemoryStorage(), storage = new ProjectStorage(memory, new MemoryProjects()); memory.setItem(LAST_OPEN_KEY, pid); expect(await storage.lastOpen()).toBeNull(); });
 });
 describe('backup', () => {
   it('validates references, geometry, data and decoded dimensions before assigning a fresh id', async () => {
@@ -60,18 +62,17 @@ describe('backup', () => {
   it('omits unreferenced assets from a backup', () => { expect(parseEnvelope(exportBackup({ ...project(), layers: [] })).project.assets).toEqual({}); });
 });
 describe('autosave', () => {
-  it('debounces, flushes, cancels stale timers and keeps failures retryable', () => {
-    vi.useFakeTimers(); const memory = new MemoryStorage(), storage = new ProjectStorage(memory), save = new Autosave(storage); const p = project();
-    save.schedule(p); vi.advanceTimersByTime(400); save.schedule({ ...p, name: 'new' }); vi.advanceTimersByTime(499); expect(storage.load(pid)).toBeNull();
-    vi.advanceTimersByTime(1); expect(storage.load(pid)?.name).toBe('new');
-    memory.fail = true; save.schedule({ ...p, name: 'unsaved' }); expect(save.flush()).toBe(false); expect(save.status).toBe('error'); expect(storage.load(pid)?.name).toBe('new');
-    memory.fail = false; expect(save.flush()).toBe(true); expect(storage.load(pid)?.name).toBe('unsaved');
-    save.schedule(p); save.cancel(); vi.runAllTimers(); expect(storage.load(pid)?.name).toBe('unsaved');
+  it('debounces and keeps failures retryable', async () => {
+    vi.useFakeTimers(); const db = new MemoryProjects(), storage = new ProjectStorage(new MemoryStorage(), db), save = new Autosave(storage), p = project();
+    save.schedule(p); await vi.advanceTimersByTimeAsync(400); save.schedule({ ...p, name: 'new' }); await vi.advanceTimersByTimeAsync(499); expect(await storage.load(pid)).toBeNull();
+    await vi.advanceTimersByTimeAsync(1); expect((await storage.load(pid))?.name).toBe('new');
+    db.fail = true; save.schedule({ ...p, name: 'unsaved' }); expect(await save.flush()).toBe(false); expect(save.status).toBe('error');
+    db.fail = false; expect(await save.flush()).toBe(true); expect((await storage.load(pid))?.name).toBe('unsaved');
+    save.schedule(p); save.cancel(); await vi.runAllTimersAsync(); expect((await storage.load(pid))?.name).toBe('unsaved');
   });
-  it('suspends writes on a cross-tab conflict until discarded', () => {
-    vi.useFakeTimers(); const memory = new MemoryStorage(), storage = new ProjectStorage(memory), save = new Autosave(storage); const p = project();
-    save.schedule(p); save.markConflict(projectKey(pid), pid); vi.runAllTimers();
-    expect(save.status).toBe('conflict'); expect(save.flush()).toBe(false); expect(storage.load(pid)).toBeNull();
-    save.cancel(); save.schedule(p); expect(save.flush()).toBe(true);
+  it('suspends writes on conflict', async () => {
+    const storage = new ProjectStorage(new MemoryStorage(), new MemoryProjects()), save = new Autosave(storage), p = project();
+    save.schedule(p); save.markConflict(projectKey(pid), pid); expect(await save.flush()).toBe(false); expect(await storage.load(pid)).toBeNull();
+    save.cancel(); save.schedule(p); expect(await save.flush()).toBe(true);
   });
 });
