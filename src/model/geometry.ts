@@ -25,10 +25,10 @@ export function layerGeometry(layer: Layer, asset: ImageAsset) {
   const padding = layer.frameEnabled ? layer.frameWidth : 0;
   const photo: Rect = { x: -layer.width / 2, y: -h / 2, width: layer.width, height: h };
   const matte: Rect = { x: photo.x - padding, y: photo.y - padding, width: photo.width + 2 * padding, height: photo.height + 2 * padding };
-  const shadow: Rect | null = layer.frameEnabled ? { x: matte.x - 64, y: matte.y - 64, width: matte.width + 128, height: matte.height + 128 } : null;
+  const shadow: Rect | null = layer.frameEnabled && layer.shadowEnabled ? { x: matte.x - 64, y: matte.y - 64, width: matte.width + 128, height: matte.height + 128 } : null;
   const angle = layer.rotation * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
   const matrix: Matrix = [cos, sin, -sin, cos, layer.cx, layer.cy];
   const corners = rectCorners(matte).map(point => transformPoint(matrix, point));
-  const visualCorners = rectCorners(shadow ?? photo).map(point => transformPoint(matrix, point));
+  const visualCorners = rectCorners(shadow ?? matte).map(point => transformPoint(matrix, point));
   return { photo, matte, shadow, matrix, inverse: inverseMatrix(matrix), corners, bounds: bounds(corners), visualBounds: bounds(visualCorners) };
 }

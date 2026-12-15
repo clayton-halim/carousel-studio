@@ -16,6 +16,7 @@ export interface Layer {
   width: number;
   rotation: number;
   frameEnabled: boolean;
+  shadowEnabled: boolean;
   frameWidth: number;
 }
 export interface Project {

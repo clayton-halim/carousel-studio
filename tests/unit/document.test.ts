@@ -8,6 +8,7 @@ const layer = createLayer(asset, 50, 200, 100, 'l');
 describe('document', () => {
   it('defaults and enforces slide and layer limits', () => {
     const p = createProject('Test', 'p', '2026-01-01T00:00:00.000Z');
+    expect(layer).toMatchObject({ frameWidth: 6, shadowEnabled: false, frameEnabled: false });
     expect([p.slideCount, p.aspect, p.background]).toEqual([1, '4:5', '#FFFFFF']);
     expect(setSlideCount(p, 20).slideCount).toBe(20);
     for (const n of [0, 21, 1.5, NaN]) expect(() => setSlideCount(p, n)).toThrow();

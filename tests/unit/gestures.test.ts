@@ -3,7 +3,7 @@ import { clientToStrip, resizeLayer, rotateLayer, snapLayer } from '../../src/mo
 import { layerGeometry, transformPoint } from '../../src/model/geometry';
 import type { ImageAsset, Layer } from '../../src/model/types';
 const asset: ImageAsset = { id: 'a', filename: 'a', width: 200, height: 100, hasAlpha: false, mimeType: 'image/jpeg', dataUrl: 'data:image/jpeg;base64,AA==' };
-const layer: Layer = { id: 'l', assetId: 'a', cx: 300, cy: 300, width: 200, rotation: 37, frameEnabled: false, frameWidth: 24 };
+const layer: Layer = { id: 'l', assetId: 'a', cx: 300, cy: 300, width: 200, rotation: 37, frameEnabled: false, shadowEnabled: false, frameWidth: 24 };
 describe('gestures', () => {
   it('keeps the opposite rotated corner fixed, including crossed handles', () => {
     const fixed = transformPoint(layerGeometry(layer, asset).matrix, { x: -100, y: -50 });

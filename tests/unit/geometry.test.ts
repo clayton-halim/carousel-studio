@@ -3,7 +3,7 @@ import { layerGeometry, transformPoint } from '../../src/model/geometry';
 import { centerLayer, nextImportSlide, placeLayer } from '../../src/model/placement';
 import type { ImageAsset, Layer } from '../../src/model/types';
 const asset: ImageAsset = { id: 'a', filename: 'a', width: 400, height: 200, hasAlpha: false, mimeType: 'image/jpeg', dataUrl: 'data:image/jpeg;base64,AA==' };
-const layer: Layer = { id: 'l', assetId: 'a', cx: 50.5, cy: 60.25, width: 200, rotation: 0, frameEnabled: true, frameWidth: 24 };
+const layer: Layer = { id: 'l', assetId: 'a', cx: 50.5, cy: 60.25, width: 200, rotation: 0, frameEnabled: true, shadowEnabled: true, frameWidth: 24 };
 describe('geometry and placement', () => {
   it.each([0, 90, 37.5])('round trips at %s degrees', rotation => {
     const g = layerGeometry({ ...layer, rotation }, asset);
@@ -17,6 +17,7 @@ describe('geometry and placement', () => {
     expect(g.matte).toEqual({ x: -124, y: -74, width: 248, height: 148 });
     expect(g.shadow).toEqual({ x: -188, y: -138, width: 376, height: 276 });
     expect(layerGeometry({ ...layer, frameEnabled: false }, asset).shadow).toBeNull();
+    expect(layerGeometry({ ...layer, shadowEnabled: false }, asset).shadow).toBeNull();
   });
   it.each([['4:5', 1350], ['1:1', 1080]] as const)('places for %s', (aspect, height) => {
     const p = { aspect, slideCount: 5 };

@@ -5,7 +5,7 @@ export function createProject(name = 'Untitled project', id: string = crypto.ran
   return { id, name, createdAt: now, updatedAt: now, aspect: '4:5', slideCount: 1, background: '#FFFFFF', layers: [], assets: {} };
 }
 export function createLayer(asset: ImageAsset, cx: number, cy: number, width: number, id: string = crypto.randomUUID()): Layer {
-  const layer: Layer = { id, assetId: asset.id, cx, cy, width, rotation: 0, frameEnabled: false, frameWidth: 24 };
+  const layer: Layer = { id, assetId: asset.id, cx, cy, width, rotation: 0, frameEnabled: false, shadowEnabled: false, frameWidth: 6 };
   validateLayer(layer);
   return layer;
 }
