@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { createLayer, duplicateLayer, moveLayer, reorderLayer, setAspect, setSlideCount, validateLayer } from '../model/document';
+import { createLayer, duplicateLayer, moveLayer, moveLayerToSlide, reorderLayer, setAspect, setSlideCount, validateLayer } from '../model/document';
 import { alignLayer, centerLayer, nextImportSlide, placeLayer } from '../model/placement';
 import type { Alignment, Placement } from '../model/placement';
 import { commitCrop } from '../model/geometry';
@@ -25,6 +25,7 @@ export interface EditorState {
   updateProject(update: (project: Project) => Project): void; rename(name: string): void; setBackground(color: string): void;
   setSlideCount(count: number): void; setAspect(aspect: Aspect): void; updateLayer(id: string, changes: Partial<Omit<Layer, 'id' | 'assetId'>>): void;
   deleteLayer(id: string): void; duplicateLayer(id: string): void; moveLayer(id: string, direction: 'forward' | 'backward'): void;
+  moveLayerToSlide(id: string, target: number): void;
   placeLayer(id: string, mode: Placement): void; centerLayer(id: string): void;
   undo(): void; redo(): void; addAssets(assets: ImageAsset[], mode: 'smart' | 'overlay'): void;
   importFiles(files: Iterable<File>, mode: 'smart' | 'overlay'): Promise<ImportFailure[]>;
@@ -70,6 +71,7 @@ export function createEditorStore(storage: ProjectStorage) {
       deleteLayer: id => update(p => p.layers.some(l => l.id === id) ? { ...p, layers: p.layers.filter(l => l.id !== id) } : p),
       duplicateLayer: id => { const newId = crypto.randomUUID(); update(p => duplicateLayer(p, id, newId)); if (get().project?.layers.some(l => l.id === newId)) set({ selectedLayerId: newId }); },
       moveLayer: (id, direction) => update(p => moveLayer(p, id, direction)),
+      moveLayerToSlide: (id, target) => update(p => { const i = p.layers.findIndex(l => l.id === id); if (i < 0 || !Number.isFinite(target)) return p; const moved = moveLayerToSlide(p.layers[i], target, p.slideCount); if (moved === p.layers[i]) return p; const layers = p.layers.slice(); layers[i] = moved; return { ...p, layers }; }),
       placeLayer: (id, mode) => changeLayer(id, (layer, p) => placeLayer(layer, p.assets[layer.assetId], p, get().activeSlide, mode)),
       centerLayer: id => changeLayer(id, (layer, p) => centerLayer(layer, p, get().activeSlide)),
       undo: () => { const h = get().history; if (h) { const next = undo(h); if (next !== h) applyHistory(next); } },

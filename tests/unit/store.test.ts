@@ -35,3 +35,18 @@ describe('import and store', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+it('moves a layer without changing z-order and undoes it in one step', async () => {
+  const storage = new ProjectStorage({ length: 0, key: () => null, getItem: () => null, setItem: () => {}, removeItem: () => {} }, { get: async () => undefined, all: async () => [], put: async () => {}, delete: async () => {} });
+  const store = createEditorStore(storage);
+  await store.getState().openProject({ ...createProject(), slideCount: 3 });
+  store.getState().addAssets([asset('a', 100, 200), asset('b', 100, 200)], 'overlay');
+  const before = store.getState().project!.layers;
+  store.getState().moveLayerToSlide(before[0].id, 2);
+  const after = store.getState().project!.layers;
+  expect(after.map(l => l.id)).toEqual(before.map(l => l.id));
+  expect(after[0].cx).toBe(before[0].cx + 2160);
+  store.getState().undo();
+  expect(store.getState().project!.layers).toEqual(before);
+  store.getState().dispose();
+});

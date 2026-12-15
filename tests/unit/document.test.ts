@@ -46,3 +46,24 @@ it('reorders in top-first display order and avoids no-op history', () => {
  expect(reorderLayer(result,'l','c','before')).toBe(result);
  expect(undo(commit(createHistory(p), result)).present).toBe(p);
 });
+
+it('assigns centers and moves layers between clamped slide indices without changing offset', async () => {
+ const { slideIndexForLayer, moveLayerToSlide } = await import('../../src/model/document');
+ expect(slideIndexForLayer({...layer,cx:-200},3)).toBe(0);
+ expect(slideIndexForLayer({...layer,cx:9999},3)).toBe(2);
+ const original = {...layer,cx:1234};
+ expect(slideIndexForLayer(original,3)).toBe(1);
+ expect(moveLayerToSlide(original,2,3)).toMatchObject({cx:2314,cy:original.cy});
+ expect(moveLayerToSlide(original,-4,3).cx).toBe(154);
+ expect(moveLayerToSlide(original,99,3).cx).toBe(2314);
+ expect(moveLayerToSlide(original,1,3)).toBe(original);
+});
+
+it('computes the slides crossed by rotated matte bounds, clipped to the strip', async () => {
+ const { layerSlideSpan } = await import('../../src/model/document');
+ expect(layerSlideSpan({...layer,cx:1080,width:100},asset,3)).toEqual([0,1]);
+ expect(layerSlideSpan({...layer,cx:1000,width:100,rotation:90},asset,3)).toEqual([0,1]);
+ expect(layerSlideSpan({...layer,cx:1000,width:100,rotation:0},asset,3)).toEqual([0,0]);
+ expect(layerSlideSpan({...layer,cx:540,width:1080},asset,3)).toEqual([0,0]);
+ expect(layerSlideSpan({...layer,cx:-100,width:100},asset,3)).toEqual([0,0]);
+});

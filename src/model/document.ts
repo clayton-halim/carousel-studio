@@ -1,4 +1,5 @@
-import { slideHeight } from './types';
+import { SLIDE_WIDTH, slideHeight } from './types';
+import { layerGeometry } from './geometry';
 import type { Aspect, ImageAsset, Layer, Project } from './types';
 
 export function createProject(name = 'Untitled project', id: string = crypto.randomUUID(), now = new Date().toISOString()): Project {
@@ -49,4 +50,20 @@ export function reorderLayer(project: Project, id: string, targetId: string, pos
   layers.splice(layers.findIndex(l => l.id === targetId) + (position === 'after' ? 1 : 0), 0, item);
   layers.reverse();
   return layers.every((l, i) => l === project.layers[i]) ? project : { ...project, layers };
+}
+
+/** Slide containing the layer center, limited to the available slides. */
+export function slideIndexForLayer(layer: Layer, slideCount: number): number {
+  return Math.max(0, Math.min(slideCount - 1, Math.floor(layer.cx / SLIDE_WIDTH)));
+}
+/** Inclusive slide indices touched by the rotated matte, excluding shadows. */
+export function layerSlideSpan(layer: Layer, asset: ImageAsset, slideCount: number): [number, number] {
+  const rect = layerGeometry(layer, asset).bounds;
+  const index = (x: number) => Math.max(0, Math.min(slideCount - 1, Math.floor(x / SLIDE_WIDTH)));
+  return [index(rect.x), index(Math.max(rect.x, rect.x + rect.width - 1e-9))];
+}
+export function moveLayerToSlide(layer: Layer, target: number, slideCount: number): Layer {
+  const current = slideIndexForLayer(layer, slideCount);
+  const destination = Math.max(0, Math.min(slideCount - 1, Math.floor(target)));
+  return current === destination ? layer : { ...layer, cx: layer.cx + (destination - current) * SLIDE_WIDTH };
 }

@@ -54,3 +54,53 @@ test('align right uses matte bounds and background click deselects', async ({pag
   await page.getByTestId('workspace').click({position:{x:10,y:10}});
   await expect(page.getByText('Select a photo to edit its appearance and position.')).toBeVisible();
 });
+
+test('sidebars scroll internally without scrolling the page', async ({page}) => {
+  await start(page); await image(page,'Add overlay',300,400);
+  for (let i=0;i<15;i++) await page.getByRole('button',{name:'Duplicate',exact:true}).click();
+  await expect(page.getByTestId('layer-row')).toHaveCount(16);
+  const metrics = await page.evaluate(() => {
+    const panel = document.querySelector('.inspect-panel .panel') as HTMLElement;
+    panel.scrollTop = 200;
+    return { pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 1,
+             panelOverflows: panel.scrollHeight > panel.clientHeight,
+             panelScrolled: panel.scrollTop > 0,
+             windowScrollY: window.scrollY };
+  });
+  expect(metrics).toEqual({ pageScrolls:false, panelOverflows:true, panelScrolled:true, windowScrollY:0 });
+});
+
+test('layers group by slide and move between slides', async ({page}) => {
+  await start(page);
+  await page.getByRole('button',{name:'Add slide'}).click();
+  await page.getByRole('button',{name:'Add slide'}).click();
+  await image(page,'Add overlay',300,400);
+  const group1 = page.getByTestId('slide-group-1'), group2 = page.getByTestId('slide-group-2'), group3 = page.getByTestId('slide-group-3');
+  await expect(group1.getByTestId('layer-row')).toHaveCount(1);
+  await expect(group2.getByRole('button',{name:/Slide 2/})).toBeVisible();
+  await expect(group3.getByRole('button',{name:/Slide 3/})).toBeVisible();
+  await expect(group1.getByLabel('Slides 1')).toBeVisible();
+  await expect.poll(async () => (await project(page))?.layers.length).toBe(1);
+  const initial = (await project(page)).layers[0].cx;
+  await page.getByRole('button',{name:'Next slide',exact:true}).click();
+  await expect.poll(async () => (await project(page)).layers[0].cx).toBe(initial + 1080);
+  await expect(group2.getByLabel('Slides 2')).toBeVisible();
+  await page.getByRole('button',{name:'Duplicate',exact:true}).click();
+  await page.getByRole('button',{name:'Prev slide',exact:true}).click();
+  await expect(group1.getByTestId('layer-row')).toHaveCount(1);
+  await page.evaluate(() => {
+    const row = document.querySelector('[data-testid="slide-group-1"] [data-testid="layer-row"]') as HTMLElement;
+    const target = document.querySelector('[data-testid="slide-group-3"]') as HTMLElement;
+    const transfer = new DataTransfer();
+    row.dispatchEvent(new DragEvent('dragstart', {bubbles:true, dataTransfer:transfer}));
+    target.dispatchEvent(new DragEvent('dragover', {bubbles:true, cancelable:true, dataTransfer:transfer}));
+    target.dispatchEvent(new DragEvent('drop', {bubbles:true, cancelable:true, dataTransfer:transfer}));
+    row.dispatchEvent(new DragEvent('dragend', {bubbles:true, dataTransfer:transfer}));
+  });
+  await expect(group3.getByTestId('layer-row')).toHaveCount(1);
+  await expect(group3.getByLabel('Slides 3')).toBeVisible();
+  await group3.getByRole('button',{name:/Slide 3/}).click();
+  await page.getByRole('button',{name:'This slide'}).click();
+  await expect(group3.getByTestId('layer-row')).toHaveCount(1);
+  await expect(group2).toHaveCount(0);
+});
